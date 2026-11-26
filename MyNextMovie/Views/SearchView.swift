@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// How long to wait after the last keystroke before searching.
@@ -9,6 +10,7 @@ private let searchInputKeySeparator = "|"
 
 struct SearchView: View {
     @State private var viewModel: SearchViewModel
+    @Environment(\.modelContext) private var modelContext
     private let loadDetails: MovieDetailsLoader
 
     init(viewModel: SearchViewModel, loadDetails: @escaping MovieDetailsLoader) {
@@ -31,6 +33,10 @@ struct SearchView: View {
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Title or keyword"
             )
+            // Only Return records the search. Recording every keystroke would store "m", "ma"...
+            .onSubmit(of: .search) {
+                recordSearch(modelContext, query: viewModel.query, now: .now)
+            }
             .navigationDestination(for: Movie.self) { movie in movieDetail(movie) }
             .task(id: searchInputKey(viewModel.query, viewModel.selectedGenreId)) {
                 await searchAfterPause()
@@ -50,15 +56,17 @@ struct SearchView: View {
         MovieDetailView(movie: movie, loadDetails: loadDetails)
     }
 
+    /// Puts a text from the history into the search field. The changed query starts the search.
+    private func selectQuery(_ query: String) {
+        viewModel.query = query
+        recordSearch(modelContext, query: query, now: .now)
+    }
+
     @ViewBuilder
     private var content: some View {
         switch viewModel.state {
         case .idle:
-            ContentUnavailableView(
-                "Find a movie",
-                systemImage: symbolNameSearch,
-                description: Text("Search by title or keyword, or pick a genre.")
-            )
+            SearchStartView(selectQuery: { query in selectQuery(query) })
         case .loading:
             ProgressView()
         case .loaded:
@@ -83,6 +91,62 @@ struct SearchView: View {
 /// Changes whenever the search input changes, which restarts the search task.
 private func searchInputKey(_ query: String, _ selectedGenreId: Int) -> String {
     return String(selectedGenreId) + searchInputKeySeparator + query
+}
+
+/// What the screen shows before a search: a hint, or the recent searches when there are any.
+/// It has no view model, so `SearchView` passes `selectQuery`, like `toggleGenre` to the filter.
+private struct SearchStartView: View {
+    let selectQuery: (String) -> Void
+
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \SearchHistoryEntry.searchedAt, order: .reverse)
+    private var entries: [SearchHistoryEntry]
+
+    var body: some View {
+        if entries.isEmpty {
+            ContentUnavailableView(
+                "Find a movie",
+                systemImage: symbolNameSearch,
+                description: Text("Search by title or keyword, or pick a genre.")
+            )
+        } else {
+            history
+        }
+    }
+
+    private var history: some View {
+        List {
+            Section {
+                rows
+            } header: {
+                header
+            }
+        }
+        .listStyle(.plain)
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Recent Searches")
+            Spacer()
+            Button("Clear") { clearSearchHistory(modelContext) }
+        }
+    }
+
+    /// `recordSearch` keeps at most `maxSearchHistoryCount` entries, `prefix` only guards it.
+    private var rows: some View {
+        ForEach(entries.prefix(maxSearchHistoryCount)) { entry in
+            historyRow(entry)
+        }
+    }
+
+    private func historyRow(_ entry: SearchHistoryEntry) -> some View {
+        Button {
+            selectQuery(entry.query)
+        } label: {
+            Label(entry.query, systemImage: symbolNameRecentSearch)
+        }
+    }
 }
 
 /// Every genre from `genreTable` as a chip in one row that scrolls sideways.
@@ -175,4 +239,5 @@ private struct SearchResultRow: View {
         viewModel: SearchViewModel(searchMovies: searchTMDBMovies),
         loadDetails: fetchMovieDetails
     )
+    .modelContainer(for: storedModelTypes, inMemory: true)
 }

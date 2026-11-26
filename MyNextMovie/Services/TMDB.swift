@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 // TMDB API address parts.
 // See https://developer.themoviedb.org/reference/intro/getting-started
@@ -140,6 +141,31 @@ func searchTMDBMovies(query: String, genreId: Int) async throws -> [Movie] {
 func fetchMovieDetails(movieId: Int) async throws -> MovieDetails {
     let apiKey = try requireTMDBAPIKey()
     let data = try await fetchTMDBData(tmdbMovieDetailsURL(movieId: movieId, apiKey: apiKey))
+    return try decodeTMDBMovieDetails(data)
+}
+
+// MARK: - Requests with the cache
+
+// Keys of the cached answers. Search has no cache: offline it would not find new movies anyway.
+let tmdbCacheKeyPopular = "popular"
+let tmdbCacheKeyMovieDetailsPrefix = "movie/"
+
+/// Like `fetchPopularMovies`, but shows the last answer when the request fails.
+func loadPopularMovies(cache: ModelContext) async throws -> [Movie] {
+    let data = try await fetchWithCacheFallback(cache, key: tmdbCacheKeyPopular) {
+        let apiKey = try requireTMDBAPIKey()
+        return try await fetchTMDBData(tmdbPopularURL(apiKey: apiKey))
+    }
+    return try decodeTMDBMovies(data)
+}
+
+/// Like `fetchMovieDetails`, but shows the last answer for this movie when the request fails.
+func loadTMDBMovieDetails(movieId: Int, cache: ModelContext) async throws -> MovieDetails {
+    let cacheKey = tmdbCacheKeyMovieDetailsPrefix + String(movieId)
+    let data = try await fetchWithCacheFallback(cache, key: cacheKey) {
+        let apiKey = try requireTMDBAPIKey()
+        return try await fetchTMDBData(tmdbMovieDetailsURL(movieId: movieId, apiKey: apiKey))
+    }
     return try decodeTMDBMovieDetails(data)
 }
 
