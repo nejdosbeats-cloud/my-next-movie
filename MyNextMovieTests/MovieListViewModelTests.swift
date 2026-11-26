@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import MyNextMovie
@@ -12,12 +13,12 @@ struct MovieListViewModelTests {
     }
 
     @Test func loadsMovies() async {
-        let viewModel = MovieListViewModel(loadMovies: { sampleMovies })
+        let viewModel = MovieListViewModel(loadMovies: { testMovies })
 
         await viewModel.load()
 
         #expect(viewModel.state == .loaded)
-        #expect(viewModel.movies == sampleMovies)
+        #expect(viewModel.movies == testMovies)
     }
 
     @Test func showsErrorWhenLoadingFails() async {
@@ -29,11 +30,29 @@ struct MovieListViewModelTests {
         #expect(viewModel.errorMessage == "No connection")
     }
 
+    @Test func cancelledLoadIsNotAnErrorAndLoadsAgain() async {
+        var loadCount = 0
+        let viewModel = MovieListViewModel(loadMovies: {
+            loadCount += 1
+            if loadCount == 1 {
+                throw URLError(.cancelled)
+            }
+            return testMovies
+        })
+
+        await viewModel.loadIfNeeded()
+        #expect(viewModel.state == .idle)
+
+        await viewModel.loadIfNeeded()
+        #expect(viewModel.state == .loaded)
+        #expect(loadCount == 2)
+    }
+
     @Test func loadIfNeededLoadsOnlyOnce() async {
         var loadCount = 0
         let viewModel = MovieListViewModel(loadMovies: {
             loadCount += 1
-            return sampleMovies
+            return testMovies
         })
 
         await viewModel.loadIfNeeded()

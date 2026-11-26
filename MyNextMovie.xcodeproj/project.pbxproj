@@ -21,6 +21,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		10BA2E0830A5BDF3009B1517 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		A1000000000000000000F001 /* MyNextMovie.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyNextMovie.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000F002 /* MyNextMovieTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MyNextMovieTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000000F003 /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
@@ -94,6 +95,7 @@
 				A1000000000000000000F003 /* App.xcconfig */,
 				A1000000000000000000F009 /* Tests.xcconfig */,
 				A1000000000000000000F004 /* Secrets.xcconfig.example */,
+				10BA2E0830A5BDF3009B1517 /* Secrets.xcconfig */,
 				A1000000000000000000F005 /* Info.plist */,
 			);
 			path = Config;

@@ -28,6 +28,10 @@ final class SearchViewModel {
             movies = try await searchMovies(trimmedQuery, selectedGenreId)
             state = .loaded
         } catch {
+            // A newer search replaced this one, so keep showing it as loading.
+            if isCancellation(error) {
+                return
+            }
             errorMessage = error.localizedDescription
             state = .failed
         }

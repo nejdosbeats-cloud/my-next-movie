@@ -27,6 +27,11 @@ final class MovieListViewModel {
             movies = try await loadMovies()
             state = .loaded
         } catch {
+            // Back to idle, so `loadIfNeeded` loads again when the screen comes back.
+            if isCancellation(error) {
+                state = .idle
+                return
+            }
             errorMessage = error.localizedDescription
             state = .failed
         }

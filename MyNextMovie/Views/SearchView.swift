@@ -9,9 +9,11 @@ private let searchInputKeySeparator = "|"
 
 struct SearchView: View {
     @State private var viewModel: SearchViewModel
+    private let loadDetails: MovieDetailsLoader
 
-    init(viewModel: SearchViewModel) {
+    init(viewModel: SearchViewModel, loadDetails: @escaping MovieDetailsLoader) {
         _viewModel = State(initialValue: viewModel)
+        self.loadDetails = loadDetails
     }
 
     var body: some View {
@@ -24,8 +26,12 @@ struct SearchView: View {
             // The screen has no vertical scroll view at the top, so `.large` starts collapsed.
             // `.inlineLarge` keeps the large title in the bar without tracking scrolling.
             .toolbarTitleDisplayMode(.inlineLarge)
-            .searchable(text: $viewModel.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Title or keyword")
-            .navigationDestination(for: Movie.self) { movie in MovieDetailView(movie: movie) }
+            .searchable(
+                text: $viewModel.query,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Title or keyword"
+            )
+            .navigationDestination(for: Movie.self) { movie in movieDetail(movie) }
             .task(id: searchInputKey(viewModel.query, viewModel.selectedGenreId)) {
                 await searchAfterPause()
             }
@@ -33,10 +39,15 @@ struct SearchView: View {
     }
 
     private var genreFilter: some View {
-        // A closure, not `viewModel.toggleGenre`: the Canvas build cannot infer the method reference's type.
-        GenreFilter(selectedGenreId: viewModel.selectedGenreId, toggleGenre: { genreId in
-            viewModel.toggleGenre(genreId)
-        })
+        // A closure, not `viewModel.toggleGenre`: Canvas cannot infer the method reference type.
+        GenreFilter(
+            selectedGenreId: viewModel.selectedGenreId,
+            toggleGenre: { genreId in viewModel.toggleGenre(genreId) }
+        )
+    }
+
+    private func movieDetail(_ movie: Movie) -> some View {
+        MovieDetailView(movie: movie, loadDetails: loadDetails)
     }
 
     @ViewBuilder
@@ -82,13 +93,17 @@ private struct GenreFilter: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: spacingSmall) {
-                ForEach(genreTable) { genre in
-                    genreFilterChip(genre.id)
-                }
+            chips
+                .padding(.horizontal)
+                .padding(.vertical, spacingSmall)
+        }
+    }
+
+    private var chips: some View {
+        HStack(spacing: spacingSmall) {
+            ForEach(genreTable) { genre in
+                genreFilterChip(genre.id)
             }
-            .padding(.horizontal)
-            .padding(.vertical, spacingSmall)
         }
     }
 
@@ -156,5 +171,8 @@ private struct SearchResultRow: View {
 }
 
 #Preview {
-    SearchView(viewModel: SearchViewModel(searchMovies: searchSampleMovies))
+    SearchView(
+        viewModel: SearchViewModel(searchMovies: searchTMDBMovies),
+        loadDetails: fetchMovieDetails
+    )
 }
